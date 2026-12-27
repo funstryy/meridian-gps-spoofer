@@ -1,4 +1,4 @@
-name: Build & Release Native macOS DMG Installer
+name: Build & Release Native Installers (macOS DMG & Windows EXE)
 
 on:
   workflow_dispatch:
@@ -10,8 +10,56 @@ permissions:
   contents: write
 
 jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run Rust core & FFI tests
+        run: cargo test --workspace
+
+      - name: Build native Windows .exe & Inno Setup Installer
+        shell: pwsh
+        run: |
+          .\packaging\windows\build_windows_installer.ps1
+          $setup = Get-Item dist\windows\*.exe | Select-Object -First 1
+          (Get-FileHash $setup.FullName -Algorithm SHA256).Hash + "  " + $setup.Name | Out-File -Encoding ascii dist\windows\SHA256SUMS-windows.txt
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meridian-GPS-Spoofer-by-Cashout-PT5-Windows-Setup
+          path: |
+            dist/windows/*.exe
+            dist/windows/SHA256SUMS-windows.txt
+
+      - name: Publish Windows Installer to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "v1.0.0" }
+          $files = @(Get-Item dist\windows\*.exe | ForEach-Object { $_.FullName }) + @("dist\windows\SHA256SUMS-windows.txt")
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files `
+              --title "Meridian GPS Spoofer by Cashout PT. 5 ($tag)" `
+              --notes "Native installers for macOS (.dmg) and Windows (.exe) powered by the Rust GPS engine."
+          }
+
   build-macos-dmg:
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,7 +77,7 @@ jobs:
           chmod +x packaging/macos/build_dmg.sh
           ./packaging/macos/build_dmg.sh
           cd dist/macos
-          shasum -a 256 *.dmg > SHA256SUMS.txt
+          shasum -a 256 *.dmg > SHA256SUMS-macos.txt
 
       - name: Upload macOS DMG Artifact
         uses: actions/upload-artifact@v4
@@ -37,9 +85,9 @@ jobs:
           name: Meridian-GPS-Spoofer-by-Cashout-PT5-macOS-DMG
           path: |
             dist/macos/*.dmg
-            dist/macos/SHA256SUMS.txt
+            dist/macos/SHA256SUMS-macos.txt
 
-      - name: Publish GitHub Release
+      - name: Publish macOS DMG to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -48,9 +96,9 @@ jobs:
             TAG="v1.0.0"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/macos/*.dmg dist/macos/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" dist/macos/*.dmg dist/macos/SHA256SUMS-macos.txt --clobber
           else
-            gh release create "$TAG" dist/macos/*.dmg dist/macos/SHA256SUMS.txt \
+            gh release create "$TAG" dist/macos/*.dmg dist/macos/SHA256SUMS-macos.txt \
               --title "Meridian GPS Spoofer by Cashout PT. 5 ($TAG)" \
-              --notes "Native macOS .dmg installer (Swift + AppKit + Apple MapKit + Rust FFI engine). Drag the app into Applications to install."
+              --notes "Native installers for macOS (.dmg) and Windows (.exe) powered by the Rust GPS engine."
           fi
