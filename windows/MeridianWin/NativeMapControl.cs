@@ -202,7 +202,8 @@ public sealed class NativeMapControl : Control
         {
             var last = DraftPoints[^1];
             var lsp = LatLngToScreen(last.Lat, last.Lng);
-            if (Math.Hypot(e.X - lsp.X, e.Y - lsp.Y) >= 12)
+            double sdx = e.X - lsp.X, sdy = e.Y - lsp.Y;
+            if (Math.Sqrt(sdx * sdx + sdy * sdy) >= 12)
             {
                 DraftPoints.Add(ScreenToLatLng(e.X, e.Y));
                 OnDraftChanged?.Invoke();
@@ -213,7 +214,7 @@ public sealed class NativeMapControl : Control
         if (!_dragging) return;
         int dx = e.X - _dragStart.X;
         int dy = e.Y - _dragStart.Y;
-        if (Math.Hypot(dx, dy) > 4)
+        if (Math.Sqrt(dx * dx + dy * dy) > 4)
         {
             _dragMoved = true;
             var o = LatLngToWorld(_dragOriginLat, _dragOriginLng, Zoom);
@@ -289,7 +290,7 @@ public sealed class WinJoystickControl : Control
     {
         float cx = Width / 2f, cy = Height / 2f, maxR = Math.Min(Width, Height) * 0.44f - 18f;
         float dx = pt.X - cx, dy = pt.Y - cy;
-        float dist = (float)Math.Hypot(dx, dy);
+        float dist = MathF.Sqrt(dx * dx + dy * dy);
         if (dist > maxR && dist > 0) { dx = dx / dist * maxR; dy = dy / dist * maxR; }
         _knob = new PointF(dx, dy);
         Invalidate();
