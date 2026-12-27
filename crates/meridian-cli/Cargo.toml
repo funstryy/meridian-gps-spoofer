@@ -1,0 +1,14 @@
+[package]
+name = "meridian-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "meridian"
+path = "src/main.rs"
+
+[dependencies]
+meridian-core = { path = "../meridian-core" }
+meridian-device = { path = "../meridian-device" }
+meridian-server = { path = "../meridian-server" }

@@ -1,0 +1,13 @@
+[package]
+name = "meridian-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "meridian_ffi"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+meridian-core = { path = "../meridian-core" }
+meridian-device = { path = "../meridian-device" }

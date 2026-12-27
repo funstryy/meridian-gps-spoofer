@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Meridian GPS Spoofer by Cashout PT. 5</title>
+  <meta name="description" content="Zero-jailbreak, zero-root GPS location simulator, custom route drawer, multi-layer maps, and 10-device controller built in Rust." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230284c7' stroke-width='2.2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolygon points='16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76' fill='%230284c7'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Command Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="currentColor"></polygon>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Meridian GPS Spoofer</h1>
+          <span class="brand-sub">by Cashout PT. 5</span>
+        </div>
+      </div>
+
+      <!-- Search & Coordinate Bar -->
+      <div class="search-wrap">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="search-input" type="text" placeholder="Search city, landmark, or paste lat, lng..." autocomplete="off" />
+          <button id="search-go-btn" class="btn-inline" title="Jump to search result or coordinates">Go</button>
+        </div>
+        <div id="search-dropdown" class="search-dropdown hidden"></div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <nav class="mode-switcher" role="tablist" aria-label="Movement Modes">
+        <button class="mode-btn active" data-mode="teleport" id="mode-teleport">Teleport</button>
+        <button class="mode-btn" data-mode="jump_teleport" id="mode-jump">Jump</button>
+        <button class="mode-btn" data-mode="two_spot" id="mode-two-spot">Two-Spot</button>
+        <button class="mode-btn" data-mode="multi_spot" id="mode-multi-spot">Multi-Spot</button>
+        <button class="mode-btn" data-mode="draw_route" id="mode-draw-route">Draw Route</button>
+        <button class="mode-btn" data-mode="joystick" id="mode-joystick">360° Joystick</button>
+      </nav>
+
+      <!-- Quick Global Actions -->
+      <div class="topbar-actions">
+        <div class="unit-toggle" role="group" aria-label="Speed Units">
+          <button id="btn-unit-mph" class="unit-btn active" data-unit="mph">MPH</button>
+          <button id="btn-unit-kmh" class="unit-btn" data-unit="kmh">KM/H</button>
+        </div>
+        <button id="btn-mobile-view" class="btn btn-ghost" title="Toggle PC-Free Mobile Controller Mode">Mobile UI</button>
+        <button id="btn-instant-reset" class="btn btn-danger" title="Restore real device GPS immediately">Instant Reset</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Interactive Map Stage -->
+      <section class="map-stage" aria-label="Interactive GPS Map">
+        <canvas id="map-canvas"></canvas>
+
+        <!-- Live Telemetry HUD (Top-Left of Map) -->
+        <div class="hud-telemetry">
+          <div class="hud-top-row">
+            <div class="hud-pill" id="hud-status-pill">
+              <span class="status-dot active" id="hud-dot"></span>
+              <span id="hud-status-text">Spoofing Active</span>
+            </div>
+            <span class="hud-layer-badge" id="hud-layer-badge">STANDARD</span>
+          </div>
+          <div class="hud-coords">
+            <span id="hud-lat">37.808700° N</span>
+            <span class="hud-sep">·</span>
+            <span id="hud-lng">122.409800° W</span>
+          </div>
+          <div class="hud-metrics-grid">
+            <div class="metric-cell">
+              <span class="metric-k">SPEED</span>
+              <span class="metric-v"><strong id="hud-speed">0.0</strong> <span class="unit-speed-label">mph</span></span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-k">HEADING</span>
+              <span class="metric-v"><strong id="hud-heading">0°</strong> <span id="hud-cardinal">N</span></span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-k">DRIFT</span>
+              <span class="metric-v"><strong id="hud-drift">0.0</strong> <span class="unit-small-label">ft</span></span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-k">FLEET</span>
+              <span class="metric-v"><strong id="hud-fleet-count">3/10</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Map Layer Switcher (Top-Right of Map) -->
+        <div class="map-layer-dock" role="group" aria-label="Map Layers">
+          <button class="layer-btn active" data-layer="standard" id="layer-standard">Standard</button>
+          <button class="layer-btn" data-layer="satellite" id="layer-satellite">Satellite</button>
+          <button class="layer-btn" data-layer="hybrid" id="layer-hybrid">Hybrid</button>
+          <button class="layer-btn" data-layer="terrain" id="layer-terrain">Terrain</button>
+          <button class="layer-btn" data-layer="dark" id="layer-dark">Tactical</button>
+        </div>
+
+        <!-- Cooldown Banner (Top-Center when active) -->
+        <div id="cooldown-banner" class="cooldown-banner hidden">
+          <div class="cooldown-left">
+            <span class="cooldown-label">COOLDOWN TIMER</span>
+            <span id="cooldown-clock" class="cooldown-clock">00:00</span>
+          </div>
+          <div class="cooldown-meta">
+            <span id="cooldown-dist">Last jump: 0 mi</span>
+            <span id="cooldown-hint">Wait before interacting in location-based games</span>
+          </div>
+          <button id="btn-clear-cooldown" class="btn btn-sm btn-ghost">Dismiss</button>
+        </div>
+
+        <!-- Custom Route Drawing Toolbar (Visible in Draw Route mode) -->
+        <div id="draw-toolbar" class="draw-toolbar hidden">
+          <div class="draw-tool-group">
+            <button id="tool-freehand" class="tool-pill active" title="Hold and drag on the map to sketch a custom route">✎ Freehand</button>
+            <button id="tool-line" class="tool-pill" title="Click points to draw straight line segments">╱ Line Tool</button>
+          </div>
+          <div class="draw-divider"></div>
+          <div class="draw-tool-group">
+            <button id="btn-draw-undo" class="tool-pill" title="Undo last point">↶ Undo</button>
+            <button id="btn-draw-smooth" class="tool-pill" title="Smooth sharp corners along route">∿ Smooth</button>
+            <button id="btn-draw-reverse" class="tool-pill" title="Reverse route direction">⇄ Reverse</button>
+            <button id="btn-draw-close" class="tool-pill" title="Close route into a circle loop">◯ Close Loop</button>
+          </div>
+          <div class="draw-divider"></div>
+          <div class="draw-stats" id="draw-stats">0 pts · 0.00 mi</div>
+        </div>
+
+        <!-- Contextual Map Action Bar (Bottom-Center of Map) -->
+        <div class="map-action-bar" id="map-action-bar">
+          <div class="action-bar-info" id="mode-instruction">
+            Click anywhere on the map to place a pin, or double-click to teleport instantly.
+          </div>
+          <div class="action-bar-buttons" id="mode-action-buttons">
+            <button id="btn-primary-action" class="btn btn-primary">Teleport Here</button>
+            <button id="btn-bookmark-here" class="btn btn-ghost" title="Save current position to Favorites">★ Save Spot</button>
+            <button id="btn-clear-draft" class="btn btn-ghost hidden">Clear</button>
+          </div>
+        </div>
+
+        <!-- Zoom, Compass & Scale Controls (Bottom-Left) -->
+        <div class="map-bottom-left">
+          <div class="map-zoom-controls">
+            <button id="btn-zoom-in" class="icon-btn" title="Zoom In">+</button>
+            <button id="btn-zoom-out" class="icon-btn" title="Zoom Out">−</button>
+            <button id="btn-recenter" class="icon-btn" title="Center on GPS Position">◎</button>
+          </div>
+          <div class="map-scale-card">
+            <div class="scale-bar-line" id="scale-bar-line"></div>
+            <div class="scale-meta">
+              <span id="scale-label">500 ft</span>
+              <span id="cursor-coords">37.8087, -122.4098</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 360° On-Screen Joystick Overlay -->
+        <div id="joystick-widget" class="joystick-widget hidden">
+          <div class="joystick-header">
+            <span>360° JOYSTICK</span>
+            <label class="cruise-toggle">
+              <input type="checkbox" id="chk-cruise-lock" />
+              <span>Cruise</span>
+            </label>
+          </div>
+          <div id="joystick-pad" class="joystick-pad" aria-label="360 degree directional joystick">
+            <div class="joy-ring"></div>
+            <span class="joy-dir joy-n">N</span>
+            <span class="joy-dir joy-e">E</span>
+            <span class="joy-dir joy-s">S</span>
+            <span class="joy-dir joy-w">W</span>
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+          <div class="joystick-footer">
+            <span id="joy-readout">0° · Idle</span>
+            <span class="joy-keys">WASD / Arrows</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Control Drawer -->
+      <aside class="sidebar">
+        <div class="sidebar-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="controls" id="tab-controls">Controls</button>
+          <button class="tab-btn" data-tab="devices" id="tab-devices">Devices <span id="tab-device-badge" class="badge">3</span></button>
+          <button class="tab-btn" data-tab="routes" id="tab-routes">Routes &amp; GPX</button>
+          <button class="tab-btn" data-tab="mirror" id="tab-mirror">Mirror</button>
+        </div>
+
+        <!-- TAB 1: Movement, Speed (MPH/KMH) & Anti-Detection Controls -->
+        <div class="tab-panel active" id="panel-controls">
+          <!-- Dynamic Speed Control -->
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Dynamic Speed</h2>
+              <div class="speed-input-wrap">
+                <input id="speed-number-input" type="number" min="2.2" max="74.6" step="0.5" value="6.7" aria-label="Exact Speed" />
+                <span class="unit-speed-label mono-unit">mph</span>
+              </div>
+            </div>
+            <input id="speed-slider" type="range" min="2.2" max="74.6" step="0.2" value="6.7" />
+            <div class="speed-presets" id="speed-presets">
+              <button class="chip" data-kmh="5.0">Walk 3.1</button>
+              <button class="chip" data-kmh="9.7">Jog 6.0</button>
+              <button class="chip" data-kmh="19.3">Bike 12</button>
+              <button class="chip" data-kmh="56.3">City 35</button>
+              <button class="chip" data-kmh="112.7">Hwy 70</button>
+            </div>
+            <!-- Live Speed Sparkline -->
+            <div class="sparkline-wrap">
+              <div class="sparkline-head">
+                <span>Live Pacing Graph</span>
+                <span id="sparkline-val" class="mono-tag">0.0 mph</span>
+              </div>
+              <canvas id="speed-sparkline" width="300" height="44"></canvas>
+            </div>
+          </div>
+
+          <!-- Route Options (Profile + Loop/Circle) -->
+          <div class="panel-card" id="route-options-section">
+            <div class="section-head">
+              <h2>Route &amp; Loop Settings</h2>
+            </div>
+            <div class="form-row">
+              <label for="select-profile">Travel Profile</label>
+              <select id="select-profile">
+                <option value="walking">Walking (sidewalk curve)</option>
+                <option value="cycling">Cycling (bike path)</option>
+                <option value="driving">Driving (road smooth)</option>
+              </select>
+            </div>
+            <div class="form-row two-col">
+              <div>
+                <label for="select-loop-kind">Loop Mode</label>
+                <select id="select-loop-kind">
+                  <option value="once">Single Pass</option>
+                  <option value="repeat">Repeat N Times</option>
+                  <option value="round_trip">Round Trip (A⇄B)</option>
+                  <option value="circle">Circle Loop (Closed)</option>
+                  <option value="infinite">Infinite Loop</option>
+                </select>
+              </div>
+              <div>
+                <label for="input-loop-count">Loops</label>
+                <input id="input-loop-count" type="number" min="1" max="999" value="3" />
+              </div>
+            </div>
+
+            <!-- Jump Teleport Quick Controls -->
+            <div id="jump-controls-box" class="sub-box hidden">
+              <div class="sub-box-head">
+                <span id="jump-queue-label">Jump Queue: 0 spots</span>
+                <label class="inline-check">
+                  <input type="checkbox" id="chk-auto-jump" />
+                  <span>Auto-Hop</span>
+                </label>
+              </div>
+              <div class="btn-group">
+                <button id="btn-jump-prev" class="btn btn-sm btn-ghost">← Prev Spot</button>
+                <button id="btn-jump-next" class="btn btn-sm btn-primary">Next Spot →</button>
+              </div>
+            </div>
+
+            <!-- Live Playback Progress -->
+            <div class="playback-box">
+              <div class="progress-meta">
+                <span id="progress-label">Idle</span>
+                <span id="eta-label">ETA --</span>
+              </div>
+              <div class="progress-track">
+                <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+              </div>
+              <div class="btn-group">
+                <button id="btn-pause-resume" class="btn btn-sm btn-ghost">Pause</button>
+                <button id="btn-stop-route" class="btn btn-sm btn-ghost">Stop</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Anti-Detection Realism Controls -->
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Realism &amp; Anti-Detection</h2>
+            </div>
+
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Realistic Mode</div>
+                <div class="toggle-desc">Varies speed ±30% every 5s (<span id="realism-mult">1.00×</span>)</div>
+              </div>
+              <input type="checkbox" id="chk-realistic" checked />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Fluctuation Mode</div>
+                <div class="toggle-desc">Subtle micro-drift when standing still</div>
+              </div>
+              <input type="checkbox" id="chk-fluctuation" checked />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Cooldown Timer</div>
+                <div class="toggle-desc">Soft-ban distance countdown warning</div>
+              </div>
+              <input type="checkbox" id="chk-cooldown" checked />
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 2: Multi-Device Control (up to 10) & BLE Relay -->
+        <div class="tab-panel" id="panel-devices">
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Connected Fleet (<span id="fleet-ratio">3 / 10</span>)</h2>
+              <button id="btn-scan-devices" class="btn btn-sm btn-ghost">Scan USB/Wi-Fi</button>
+            </div>
+            <p class="hint-text">Zero jailbreak / zero root. Check devices to broadcast live GPS simultaneously.</p>
+            <div id="device-list" class="item-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>PC-Free &amp; Android BLE Relay</h2>
+            </div>
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Android → Multi-iPhone BLE Hub</div>
+                <div class="toggle-desc">Broadcasts GATT 0x1819 location over Bluetooth without a PC</div>
+              </div>
+              <input type="checkbox" id="chk-ble-relay" checked />
+            </label>
+          </div>
+
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Pair Device (USB / Wi-Fi / BLE)</h2>
+            </div>
+            <div class="form-row">
+              <input id="new-dev-name" type="text" placeholder="Device name (e.g. iPhone 16 Mini)" />
+            </div>
+            <div class="form-row two-col">
+              <select id="new-dev-platform">
+                <option value="ios">iOS (iPhone/iPad)</option>
+                <option value="android">Android</option>
+              </select>
+              <select id="new-dev-transport">
+                <option value="usb">USB</option>
+                <option value="wifi">Wi-Fi</option>
+                <option value="bluetooth">Bluetooth (BLE)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <input id="new-dev-addr" type="text" placeholder="IP:Port, UDID, or BLE MAC (optional)" />
+            </div>
+            <button id="btn-add-device" class="btn btn-primary full-width">Connect Device</button>
+          </div>
+        </div>
+
+        <!-- TAB 3: GPX, Favorites, Saved Routes, History & Cloud Sync -->
+        <div class="tab-panel" id="panel-routes">
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>GPX Route Import / Export</h2>
+            </div>
+            <div class="btn-group">
+              <label class="btn btn-sm btn-primary file-btn">
+                Import .GPX
+                <input type="file" id="gpx-file-input" accept=".gpx,application/gpx+xml,text/xml" hidden />
+              </label>
+              <button id="btn-export-gpx" class="btn btn-sm btn-ghost">Export .GPX</button>
+              <button id="btn-save-active-route" class="btn btn-sm btn-ghost">Save Current</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Saved Routes</h2>
+            </div>
+            <div id="saved-routes-list" class="item-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Favorite Spots</h2>
+            </div>
+            <div id="favorites-list" class="item-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Location History</h2>
+            </div>
+            <div id="history-list" class="item-list compact-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Cloud Sync Vault</h2>
+              <span id="sync-rev" class="mono-tag">Rev 1</span>
+            </div>
+            <div class="form-row">
+              <input id="sync-workspace-id" type="text" value="meridian-local-vault" placeholder="Cloud Workspace ID" />
+            </div>
+            <div class="btn-group">
+              <button id="btn-sync-export" class="btn btn-sm btn-ghost">Export Vault</button>
+              <label class="btn btn-sm btn-primary file-btn">
+                Merge Sync File
+                <input type="file" id="sync-file-input" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Built-in Desktop Screen Mirroring -->
+        <div class="tab-panel" id="panel-mirror">
+          <div class="panel-card">
+            <div class="section-head">
+              <h2>Screen Mirroring</h2>
+              <select id="mirror-device-select" class="compact-select"></select>
+            </div>
+            <p class="hint-text">Real-time desktop mirror preview with live spoofed GPS telemetry overlay.</p>
+
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div class="phone-screen">
+                <div class="phone-status-bar">
+                  <span id="mirror-time">11:34</span>
+                  <span id="mirror-transport-tag">USB · 60fps</span>
+                  <span id="mirror-battery">94%</span>
+                </div>
+                <canvas id="mirror-canvas" width="240" height="360"></canvas>
+                <div class="phone-hud-footer">
+                  <div id="mirror-device-name" class="mirror-dev-title">iPhone 16 Pro</div>
+                  <div id="mirror-coords" class="mirror-dev-coords">37.8087, -122.4098</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

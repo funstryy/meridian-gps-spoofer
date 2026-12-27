@@ -1,0 +1,32 @@
+name: Build Native macOS DMG Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-macos-dmg:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Run Rust core & FFI tests
+        run: cargo test --workspace
+
+      - name: Build native .app and .dmg installer
+        run: |
+          chmod +x packaging/macos/build_dmg.sh
+          ./packaging/macos/build_dmg.sh
+
+      - name: Upload macOS DMG Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meridian-GPS-Spoofer-by-Cashout-PT5-macOS-DMG
+          path: dist/macos/*.dmg

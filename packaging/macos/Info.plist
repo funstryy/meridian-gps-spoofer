@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Meridian GPS Spoofer by Cashout PT. 5</string>
+    <key>CFBundleExecutable</key>
+    <string>MeridianGPSSpoofer</string>
+    <key>CFBundleIconFile</key>
+    <string>Meridian</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.cashoutpt5.meridian.gps</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Meridian GPS Spoofer by Cashout PT. 5</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Meridian uses Bluetooth to relay simulated GPS coordinates between paired devices.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Meridian uses the local network to connect to wireless Android and iOS devices.</string>
+</dict>
+</plist>

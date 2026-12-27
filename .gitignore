@@ -1,0 +1,6 @@
+/target/
+/dist/
+/.meridian/
+*.dmg
+*.iconset/
+.DS_Store
